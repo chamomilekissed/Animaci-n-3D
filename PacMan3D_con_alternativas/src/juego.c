@@ -29,19 +29,19 @@
 #define FILAS_NIVEL_1 15
 const char *NIVEL_1[FILAS_NIVEL_1] = {
     "###############",
-    "#o.....#.....o#",
-    "#.###..#..###.#",
-    "#.#.........#.#",
-    "#.#.##.#.##.#.#",
-    "#......#......#",
-    "###.#.....#.###",
-    "#...#..P..#...#",
-    "#.###.###.###.#",
-    "#.............#",
-    "#.#.###.###.#.#",
-    "#.#....#....#.#",
-    "#.###..#..###.#",
-    "#o.....#.....o#",
+    "#o...........o#",
+    "#.#####.#####.#",
+    "#.....#.#.....#",
+    "###.#.#.#.#.###",
+    "#...#.....#...#",
+    "#.#####.#####.#",
+    "#......P......#",
+    "#.#####.#####.#",
+    "#...#.....#...#",
+    "###.#.#.#.#.###",
+    "#.....#.#.....#",
+    "#.#####.#####.#",
+    "#o...........o#",
     "###############"
 };
 /*
@@ -106,6 +106,11 @@ void Juego_CargarNivel(Juego *j)
     j->jugador.radio = 0.25f;     /* menor a 0.5 para caber en los pasillos */
     j->jugador.velocidad = 2.5f;  /* mismo valor que la cámara del libro    */
     j->jugador.moviendose = 0;
+    j->jugador.df=0;
+    j->jugador.dc=0;
+    j->jugador.dfSolicitada=0;
+    j->jugador.dcSolicitada=0;
+
 
     /* Recorremos el mapa casilla por casilla. */
     for (f = 0; f < j->filas; f++) {
@@ -128,6 +133,9 @@ void Juego_CargarNivel(Juego *j)
             } else if (ch == 'P') {
                 j->jugador.x = (float)c;
                 j->jugador.z = (float)f;
+                j->jugador.filaDestino = f;  /* f es la fila donde encontramos la P. */
+                j->jugador.colDestino = c;   /* c es la columna donde encontramos la P. */
+                j->jugador.distanciaPendiente = 0.0f;  /* PacMan empieza en el centro de la casilla P. */
             }
         }
     }
@@ -155,6 +163,134 @@ int esPared(Juego *j, int f, int c)
         return 1;
     }
     return 0;
+}
+
+
+static void elegirDireccion(Juego *j)
+{
+    Jugador *p = &j->jugador;  /* p nos permite escribir menos al usar los datos de PacMan. */
+
+    /* Si todavía no se ha pulsado una flecha, conservamos la dirección actual. */
+    if (p->dfSolicitada == 0 && p->dcSolicitada == 0) {
+        return;
+    }
+
+    /* Calculamos qué casilla queda en la dirección de la flecha. */
+    int fila = p->filaDestino + p->dfSolicitada;
+    int col = p->colDestino + p->dcSolicitada;
+
+    /* Si hay paso, PacMan adopta la dirección solicitada. */
+    if (esPared(j, fila, col) == 0) {
+        p->df = p->dfSolicitada;
+        p->dc = p->dcSolicitada;
+    }
+}
+
+static void elegirDestino(Juego *j)
+{
+    Jugador *p = &j->jugador;  /* p apunta a los datos de PacMan. */
+
+    /* Si aún va camino a una casilla, primero tiene que llegar. */
+    if (p->distanciaPendiente > 0.0f) {
+        return;
+    }
+
+    /* Ya está en el centro. Aquí puede aceptar el giro que pediste. */
+    elegirDireccion(j);
+
+    /* Si sigue quieto, todavía no hay un destino nuevo. */
+    if (p->df == 0 && p->dc == 0) {
+        return;
+    }
+
+    /* Miramos la casilla que queda delante de PacMan. */
+    int fila = p->filaDestino + p->df;
+    int col = p->colDestino + p->dc;
+
+    if (esPared(j, fila, col)) {
+        return;  /* Hay pared. PacMan se queda en el centro. */
+    }
+
+    /* Hay paso. Guardamos el destino, a una casilla de distancia. */
+    p->filaDestino = fila;
+    p->colDestino = col;
+    p->distanciaPendiente = 1.0f;
+
+    }
+
+
+static void girarCamara(Juego *j, float dt)
+{
+    Jugador *p = &j->jugador;
+    float objetivo;
+
+    /* Elegimos hacia dónde debe mirar la cámara. */
+    if (p->dc == 1) {
+        objetivo = 0.0f;      /* Derecha del mapa. */
+    } else if (p->dc == -1) {
+        objetivo = 180.0f;    /* Izquierda del mapa. */
+    } else if (p->df == 1) {
+        objetivo = 90.0f;     /* Abajo del mapa. */
+    } else if (p->df == -1) {
+        objetivo = -90.0f;    /* Arriba del mapa. */
+    } else {
+        return;               /* PacMan todavía está quieto al inicio. */
+    }
+
+    /* Calculamos cuánto falta para mirar hacia el objetivo. */
+    float diferencia = objetivo - j->camara.yaw;
+
+    /* Elegimos el camino corto para girar. */
+    while (diferencia > 180.0f) {
+        diferencia -= 360.0f;
+    }
+    while (diferencia < -180.0f) {
+        diferencia += 360.0f;
+    }
+
+    /* Limitamos cuánto puede girar la cámara en este cuadro. */
+    float paso = 270.0f * dt;
+
+    if (diferencia > paso) {
+        j->camara.yaw += paso;
+    } else if (diferencia < -paso) {
+        j->camara.yaw -= paso;
+    } else {
+        j->camara.yaw = objetivo;  /* Solo faltaba un paso pequeño. */
+    }
+
+    Camara_ActualizarVectores(&j->camara);
+}
+
+
+static void moverPorCasillas(Juego *j, float dt)
+{
+    Jugador *p = &j->jugador;  /* p apunta a los datos de PacMan. */
+
+    /* Si ya llegó al centro, busca la siguiente casilla. */
+    elegirDestino(j);
+
+    /* Si está quieto o hay pared, aquí termina el movimiento. */
+    if (p->distanciaPendiente == 0.0f) {
+        p->moviendose = 0;
+        return;
+    }
+
+    /* Calculamos cuánto puede avanzar durante este cuadro. */
+    float paso = p->velocidad * dt;
+
+    /* Si le falta muy poco, avanza solo lo necesario para llegar. */
+    if (paso > p->distanciaPendiente) {
+        paso = p->distanciaPendiente;
+    }
+
+    p->distanciaPendiente -= paso;  /* Restamos lo que acaba de avanzar. */
+
+    /* La columna corresponde a x y la fila corresponde a z. */
+    p->x = p->colDestino - p->dc * p->distanciaPendiente;
+    p->z = p->filaDestino - p->df * p->distanciaPendiente;
+
+    p->moviendose = 1;
 }
 
 /*
@@ -227,67 +363,28 @@ void moverConColision(Juego *j, float dx, float dz)
 
 void Juego_ProcesarEntrada(Juego *j, float dt)
 {
-    Vec3 frente, derecha, dir;
-    float paso;
-
-    /* Tecla C: cambiar de cámara. Usamos teclasProcesadas igual que el
-     * libro, para que al dejarla presionada no cambie en cada cuadro. */
+    /* C cambia la cámara una sola vez por pulsación. */
     if (j->teclas[GLFW_KEY_C] == 1 && j->teclasProcesadas[GLFW_KEY_C] == 0) {
         Camara_CambiarModo(&j->camara);
         j->teclasProcesadas[GLFW_KEY_C] = 1;
         j->tituloPendiente = 1;
     }
 
-    /* Si ya ganó, solo esperamos Enter para volver a jugar. */
+    /* Cuando PacMan gana, se detiene y espera a que pulses Enter. */
     if (j->estado == JUEGO_GANADO) {
         j->jugador.moviendose = 0;
+
         if (j->teclas[GLFW_KEY_ENTER] == 1 && j->teclasProcesadas[GLFW_KEY_ENTER] == 0) {
             j->teclasProcesadas[GLFW_KEY_ENTER] = 1;
             Juego_CargarNivel(j);
         }
-        return;
+
+        return;  /* Termina este cuadro sin mover a PacMan. */
     }
 
-    /* Flechas izquierda y derecha: girar sin mouse. */
-    if (j->teclas[GLFW_KEY_LEFT] == 1) {
-        j->camara.yaw = j->camara.yaw - VEL_GIRO_TECLADO * dt;
-    }
-    if (j->teclas[GLFW_KEY_RIGHT] == 1) {
-        j->camara.yaw = j->camara.yaw + VEL_GIRO_TECLADO * dt;
-    }
-    Camara_ActualizarVectores(&j->camara);
-
-    /* Dirección para caminar según hacia dónde mira PacMan. Usamos el frente
-     * "plano" (sin pitch) para no flotar ni hundirse; es el ejercicio de la
-     * "cámara FPS" del capítulo Camera. */
-    frente = Camara_FrentePlano(&j->camara);
-    derecha = v3_normalizar(v3_cruz(frente, j->camara.arribaMundo));
-    dir = v3(0.0f, 0.0f, 0.0f);
-
-    if (j->teclas[GLFW_KEY_W] == 1 || j->teclas[GLFW_KEY_UP] == 1) {
-        dir = v3_suma(dir, frente);
-    }
-    if (j->teclas[GLFW_KEY_S] == 1 || j->teclas[GLFW_KEY_DOWN] == 1) {
-        dir = v3_resta(dir, frente);
-    }
-    if (j->teclas[GLFW_KEY_D] == 1) {
-        dir = v3_suma(dir, derecha);
-    }
-    if (j->teclas[GLFW_KEY_A] == 1) {
-        dir = v3_resta(dir, derecha);
-    }
-
-    if (v3_longitud(dir) > 0.0f) {
-        j->jugador.moviendose = 1;
-        /* Normalizamos para que en diagonal (W + D) no vaya más rápido.
-         * Multiplicar por dt (deltaTime) hace que la velocidad sea igual en
-         * una computadora lenta o rápida (capítulo Camera). */
-        dir = v3_normalizar(dir);
-        paso = j->jugador.velocidad * dt;
-        moverConColision(j, dir.x * paso, dir.z * paso);
-    } else {
-        j->jugador.moviendose = 0;
-    }
+    /* Durante la partida, avanza por el centro del pasillo. */
+    moverPorCasillas(j, dt);
+    girarCamara(j, dt);
 }
 
 /* =========================================================================

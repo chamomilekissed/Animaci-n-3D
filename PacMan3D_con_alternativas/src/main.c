@@ -51,7 +51,40 @@ void callbackTeclado(GLFWwindow *ventana, int tecla, int scancode, int accion, i
     if (tecla >= 0 && tecla < MAX_TECLAS) {
         if (accion == GLFW_PRESS) {
             juego.teclas[tecla] = 1;
-        } else if (accion == GLFW_RELEASE) {
+            /* Dirección en la que PacMan está caminando. */
+            int df = juego.jugador.df;
+            int dc = juego.jugador.dc;
+
+            /* Al inicio está quieto, mirando hacia arriba del mapa. */
+            if (df == 0 && dc == 0) {
+                df = -1;
+                dc = 0;
+            }
+
+            if (tecla == GLFW_KEY_UP) {
+                /* Seguir de frente. */
+                juego.jugador.dfSolicitada = df;
+                juego.jugador.dcSolicitada = dc;
+            } 
+            else if (tecla == GLFW_KEY_DOWN) {
+                /* Dar media vuelta. */
+                juego.jugador.dfSolicitada = -df;
+                juego.jugador.dcSolicitada = -dc;
+            } 
+            else if (tecla == GLFW_KEY_RIGHT) {
+                /* Girar a la derecha de PacMan. */
+                juego.jugador.dfSolicitada = dc;
+                juego.jugador.dcSolicitada = -df;
+            } 
+            else if (tecla == GLFW_KEY_LEFT) {
+                /* Girar a la izquierda de PacMan. */
+                juego.jugador.dfSolicitada = -dc;
+                juego.jugador.dcSolicitada = df;
+            }  
+            
+        } 
+        
+        else if (accion == GLFW_RELEASE) {
             juego.teclas[tecla] = 0;
             juego.teclasProcesadas[tecla] = 0;   /* ya se puede volver a usar */
         }
@@ -159,9 +192,9 @@ int main(void)
     /* 4) Registrar los callbacks y capturar el mouse (se oculta y no sale
      *    de la ventana, como en un juego en primera persona). */
     glfwSetKeyCallback(ventana, callbackTeclado);
-    glfwSetCursorPosCallback(ventana, callbackMouse);
+    //glfwSetCursorPosCallback(ventana, callbackMouse);
     glfwSetFramebufferSizeCallback(ventana, callbackTamano);
-    glfwSetInputMode(ventana, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    //glfwSetInputMode(ventana, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     /* 5) Configuración de OpenGL. En pantallas Retina el área de dibujo
      *    (framebuffer) mide más que la ventana, por eso pedimos su tamaño. */

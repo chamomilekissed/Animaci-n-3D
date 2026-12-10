@@ -37,6 +37,14 @@ typedef struct {
     float radio;         /* para chocar, PacMan se trata como un círculo */
     float velocidad;     /* casillas por segundo                         */
     int   moviendose;    /* 1 si se movió en este cuadro, 0 si no        */
+    int df;   /* Cambio de fila */
+    int dc;   /* Cambio de columna */
+    int dfSolicitada; /* Cambio de fila que pide el jugador */
+    int dcSolicitada; /*Cambio de columna que pide el jugador*/
+    int filaDestino;  /* Fila de la casilla a la que se dirige PacMan. */
+    int colDestino;   /* Columna de esa misma casilla. */
+    float distanciaPendiente;  /* Distancia que falta para llegar al centro de la casilla destino. */
+
 } Jugador;
 
 typedef struct {
