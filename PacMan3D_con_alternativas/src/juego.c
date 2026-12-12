@@ -80,7 +80,7 @@ void Juego_Iniciar(Juego *j, int ancho, int alto)
     j->esfera = Malla_CrearEsfera(24, 16);
     j->cuadro = Malla_CrearCuadroPantalla();
 
-    /* 3) La cámara empieza en primera persona. yaw = -90° hace que mire
+    /* 3) La cámara empieza en tercera persona. yaw = -90° hace que mire
      *    hacia -Z, o sea "hacia arriba" del mapa (igual que en el libro). */
     Camara_Iniciar(&j->camara, -90.0f);
 

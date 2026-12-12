@@ -1,9 +1,7 @@
-# PacMan 3D en primera persona (C + OpenGL 3.3)
+# PacMan 3D (C + OpenGL 3.3)
 
 Recorre el laberinto, come todas las bolitas y evita a los dos fantasmas. El rojo te persigue y el naranja patrulla las esquinas.
-La cámara va en **primera persona**: ves cómo las bolitas vuelan hacia tu boca y
-cómo las mandíbulas amarillas se cierran en cada mordida. Con la tecla **C**
-cambias a **tercera persona** para ver a PacMan por fuera, con su boca animada.
+El juego empieza en tercera persona con la cámara detrás de PacMan. Pulsa **C** para ver el laberinto en primera persona y vuelve a pulsarla para regresar.
 
 Está basado en el juego **Breakout** del último capítulo de LearnOpenGL
 ("In Practice → 2D Game") y en los capítulos *Camera*, *Basic Lighting*,
@@ -13,8 +11,8 @@ Está basado en el juego **Breakout** del último capítulo de LearnOpenGL
 
 | Tecla | Acción |
 |---|---|
-| ↑ / ↓ | Seguir de frente / dar media vuelta |
-| ← / → | Pedir un giro a la izquierda / derecha desde el rumbo de PacMan |
+| W o ↑ / S o ↓ | Seguir de frente / dar media vuelta |
+| A o ← / D o → | Pedir un giro a la izquierda / derecha desde el rumbo de PacMan |
 | C | Cambiar entre 1ª y 3ª persona |
 | Enter | Jugar otra vez (después de ganar o perder) |
 | Esc | Salir |
