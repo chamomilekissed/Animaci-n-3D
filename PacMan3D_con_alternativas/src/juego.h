@@ -22,9 +22,13 @@
 #define MAX_BOLITAS (MAX_FILAS * MAX_COLS)
 #define MAX_TECLAS  1024
 
-/* Estados del juego. No hay fantasmas, así que no se puede perder. */
+/* Estados de la partida. */
 #define JUEGO_ACTIVO 0
 #define JUEGO_GANADO 1
+#define JUEGO_PERDIDO 2
+#define ROJO 0
+#define NARANJA 1
+#define NUM_FANTASMAS 2
 
 /* Cada bolita pasa por 3 estados: viva -> comiéndose (animación) -> comida */
 #define BOLITA_COMIDA     0
@@ -46,6 +50,13 @@ typedef struct {
     float distanciaPendiente;  /* Distancia que falta para llegar al centro de la casilla destino. */
 
 } Jugador;
+
+typedef struct {
+    float x, z;                  /* Posición que se dibuja en cada cuadro. */
+    int filaDestino, colDestino; /* Centro de la siguiente casilla. */
+    float velocidad;             /* Casillas por segundo. */
+    float angulo;                /* Giro de la cara en radianes. Cero mira hacia +Z. */
+} Fantasma;
 
 typedef struct {
     float x;
@@ -72,6 +83,8 @@ typedef struct {
     int  cols;
 
     Jugador jugador;
+    Fantasma fantasmas[NUM_FANTASMAS];
+    int puntoPatrulla;              /* Próxima esquina del fantasma naranja. */
     Camara  camara;
 
     Bolita bolitas[MAX_BOLITAS];
@@ -94,6 +107,7 @@ typedef struct {
 
 void Juego_Iniciar(Juego *j, int ancho, int alto);
 void Juego_CargarNivel(Juego *j);
+int hayMuroEnMapa(const Juego *j, int f, int c);  /* Fuera del mapa también cuenta como muro. */
 void Juego_ProcesarEntrada(Juego *j, float dt);
 void Juego_Actualizar(Juego *j, float dt);
 void Juego_Dibujar(Juego *j);

@@ -56,9 +56,30 @@ const char *FRAGMENTO_ESCENA =
     "uniform vec3  uVistaPos;\n"    /* posición de la cámara               */
     "uniform float uEmision;\n"     /* mayor a 0 = el objeto brilla solo   */
     "uniform float uBoca;\n"        /* mayor a 0 = recortar boca de PacMan */
+    "uniform float uHaz;\n"         /* 0 = objeto normal, 1 = haz visible, 2 = haz oculto. */
+    "uniform float uFantasma;\n"    /* Menos niebla para distinguir los fantasmas a distancia. */
     "uniform vec3  uColorNiebla;\n"
     "out vec4 FragColor;\n"
     "void main() {\n"
+    /* Estas cadenas son el programa GLSL que la GPU ejecuta para cada píxel.
+     * En la pasada oculta, y=1.05 deja un pequeño margen sobre la pared de
+     * altura 1. Solo la parte superior revela la dirección del fantasma.
+     * Descartar las caras traseras evita sumar su brillo por segunda vez. */
+    "    if (uHaz > 0.5) {\n"
+    "        if (!gl_FrontFacing || (uHaz > 1.5 && vPosMundo.y < 1.05)) discard;\n"
+    /* En el cubo, x local va de -0.5 a 0.5. borde vale 0 en el centro y 1
+     * en los extremos. El halo pierde intensidad hacia los lados. El núcleo,
+     * más estrecho, mezcla un poco de blanco con el rojo o el naranja. */
+    "        float borde = abs(vLocal.x) * 2.0;\n"
+    "        float halo = exp(-3.8 * borde * borde) * (1.0 - smoothstep(0.75, 1.0, borde));\n"
+    "        float nucleo = exp(-28.0 * borde * borde);\n"
+    /* altura desvanece la punta. fuerza atenúa la sección oculta al 60 %.
+     * El último componente de FragColor pondera la suma de luz al fondo. */
+    "        float altura = 1.0 - smoothstep(0.10, 0.50, vLocal.y);\n"
+    "        float fuerza = (uHaz > 1.5) ? 0.60 : 1.0;\n"
+    "        FragColor = vec4(mix(uColor, vec3(1.0), 0.28 * nucleo), halo * altura * fuerza);\n"
+    "        return;\n"
+    "    }\n"
     /* Boca de PacMan: descartamos (no dibujamos) los píxeles que caen
      * dentro de una "cuña" que mira hacia +X en la esfera.                */
     "    if (uBoca > 0.0 && vLocal.x > 0.0) {\n"
@@ -90,7 +111,7 @@ const char *FRAGMENTO_ESCENA =
      * se ve más profundo.                                                 */
     "    float dist = length(uVistaPos - vPosMundo);\n"
     "    float niebla = clamp((dist - 3.0) / 12.0, 0.0, 1.0);\n"
-    "    FragColor = vec4(mix(color, uColorNiebla, niebla), 1.0);\n"
+    "    FragColor = vec4(mix(color, uColorNiebla, niebla * (1.0 - 0.94 * uFantasma)), 1.0);\n"
     "}\n";
 /*
  * ALTERNATIVA: en OpenGL antiguo existía glFog() para la niebla, pero es

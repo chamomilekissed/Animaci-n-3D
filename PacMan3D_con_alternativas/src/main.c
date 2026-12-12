@@ -3,13 +3,13 @@
  * ---------------------------------------------------------------------------
  * Equivale a program.cpp del juego Breakout de LearnOpenGL:
  *   1. Crea la ventana con GLFW y carga OpenGL 3.3 con GLAD.
- *   2. Registra las funciones que reciben el teclado, el mouse y los
+ *   2. Registra las funciones que reciben el teclado y los
  *      cambios de tamaño de la ventana.
  *   3. Repite el "ciclo del juego": entrada -> actualizar -> dibujar.
  *
  * Controles:
- *   Mouse / flechas izq-der : girar         W A S D / flechas : caminar
- *   C : cambiar 1a / 3a persona             Enter : reiniciar al ganar
+ *   Flechas: seguir de frente, dar media vuelta o pedir un giro.
+ *   C : cambiar 1a / 3a persona             Enter : reiniciar al ganar o perder
  *   Esc : salir
  * ---------------------------------------------------------------------------
  */
@@ -97,7 +97,7 @@ void callbackTeclado(GLFWwindow *ventana, int tecla, int scancode, int accion, i
  * repeticiones con teclasProcesadas.
  */
 
-/* GLFW llama a esta función cada vez que se mueve el mouse. */
+/* Control opcional de vista con mouse. La configuración actual usa el giro automático. */
 void callbackMouse(GLFWwindow *ventana, double xpos, double ypos)
 {
     float dx, dy;
@@ -136,7 +136,9 @@ void actualizarTitulo(GLFWwindow *ventana)
 {
     char titulo[200];
 
-    if (juego.estado == JUEGO_GANADO) {
+    if (juego.estado == JUEGO_PERDIDO) {
+        sprintf(titulo, "PacMan 3D  |  Te alcanzo un fantasma! Puntos: %d  |  Enter = jugar otra vez", juego.puntos);
+    } else if (juego.estado == JUEGO_GANADO) {
         sprintf(titulo, "PacMan 3D  |  GANASTE! Puntos: %d  |  Enter = jugar otra vez",
                 juego.puntos);
     } else if (juego.camara.modo == CAM_PRIMERA_PERSONA) {
@@ -189,8 +191,7 @@ int main(void)
      * es más ligero porque solo incluye las funciones de la versión elegida.
      */
 
-    /* 4) Registrar los callbacks y capturar el mouse (se oculta y no sale
-     *    de la ventana, como en un juego en primera persona). */
+    /* 4) Registrar teclado y tamaño de ventana. La cámara sigue el rumbo de PacMan. */
     glfwSetKeyCallback(ventana, callbackTeclado);
     //glfwSetCursorPosCallback(ventana, callbackMouse);
     glfwSetFramebufferSizeCallback(ventana, callbackTamano);
