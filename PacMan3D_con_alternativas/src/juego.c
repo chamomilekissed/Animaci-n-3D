@@ -10,6 +10,7 @@
 #include <string.h>
 #include <math.h>
 #include "juego.h"
+#include "fantasma.h"
 #include "shader.h"
 #include "shaders_fuente.h"
 
@@ -33,7 +34,7 @@ const char *NIVEL_1[FILAS_NIVEL_1] = {
     "#.#####.#####.#",
     "#.....#.#.....#",
     "###.#.#.#.#.###",
-    "#...#.....#...#",
+    "#...#.... #...#",
     "#.#####.#####.#",
     "#......P......#",
     "#.#####.#####.#",
@@ -101,6 +102,7 @@ void Juego_CargarNivel(Juego *j)
     j->cierreBoca = 0.0f;
     j->temporizadorMordida = 0.0f;
     j->estado = JUEGO_ACTIVO;
+    Fantasmas_Iniciar(j);
 
     /* Valores iniciales del jugador */
     j->jugador.radio = 0.25f;     /* menor a 0.5 para caber en los pasillos */
@@ -154,7 +156,7 @@ void Juego_CargarNivel(Juego *j)
  * ========================================================================= */
 
 /* Regresa 1 si la casilla (f, c) es pared. Fuera del mapa cuenta como pared. */
-int esPared(Juego *j, int f, int c)
+int hayMuroEnMapa(const Juego *j, int f, int c)
 {
     if (f < 0 || c < 0 || f >= j->filas || c >= j->cols) {
         return 1;
@@ -166,6 +168,7 @@ int esPared(Juego *j, int f, int c)
 }
 
 
+/* En el centro de la casilla, acepta el giro solicitado si el vecino es transitable. */
 static void elegirDireccion(Juego *j)
 {
     Jugador *p = &j->jugador;  /* p nos permite escribir menos al usar los datos de PacMan. */
@@ -180,12 +183,13 @@ static void elegirDireccion(Juego *j)
     int col = p->colDestino + p->dcSolicitada;
 
     /* Si hay paso, PacMan adopta la dirección solicitada. */
-    if (esPared(j, fila, col) == 0) {
+    if (hayMuroEnMapa(j, fila, col) == 0) {
         p->df = p->dfSolicitada;
         p->dc = p->dcSolicitada;
     }
 }
 
+/* Reserva el siguiente centro y la distancia que el jugador debe recorrer para llegar. */
 static void elegirDestino(Juego *j)
 {
     Jugador *p = &j->jugador;  /* p apunta a los datos de PacMan. */
@@ -207,7 +211,7 @@ static void elegirDestino(Juego *j)
     int fila = p->filaDestino + p->df;
     int col = p->colDestino + p->dc;
 
-    if (esPared(j, fila, col)) {
+    if (hayMuroEnMapa(j, fila, col)) {
         return;  /* Hay pared. PacMan se queda en el centro. */
     }
 
@@ -219,6 +223,7 @@ static void elegirDestino(Juego *j)
     }
 
 
+/* Acerca la vista a la dirección real de marcha por el giro más corto. */
 static void girarCamara(Juego *j, float dt)
 {
     Jugador *p = &j->jugador;
@@ -263,6 +268,7 @@ static void girarCamara(Juego *j, float dt)
 }
 
 
+/* Avanza por un eje y limita el paso para detenerse exactamente en el centro. */
 static void moverPorCasillas(Juego *j, float dt)
 {
     Jugador *p = &j->jugador;  /* p apunta a los datos de PacMan. */
@@ -314,7 +320,7 @@ int chocaConPared(Juego *j, float x, float z, float r)
 
     for (f = fc - 1; f <= fc + 1; f++) {
         for (c = cc - 1; c <= cc + 1; c++) {
-            if (esPared(j, f, c)) {
+            if (hayMuroEnMapa(j, f, c)) {
                 /* La pared (f, c) es una caja de c-0.5 a c+0.5 en x
                  * y de f-0.5 a f+0.5 en z. */
                 px = limitar(x, c - 0.5f, c + 0.5f);
@@ -370,8 +376,8 @@ void Juego_ProcesarEntrada(Juego *j, float dt)
         j->tituloPendiente = 1;
     }
 
-    /* Cuando PacMan gana, se detiene y espera a que pulses Enter. */
-    if (j->estado == JUEGO_GANADO) {
+    /* Al ganar o perder, Enter vuelve a cargar el nivel y reinicia ambos fantasmas. */
+    if (j->estado != JUEGO_ACTIVO) {
         j->jugador.moviendose = 0;
 
         if (j->teclas[GLFW_KEY_ENTER] == 1 && j->teclasProcesadas[GLFW_KEY_ENTER] == 0) {
@@ -399,6 +405,9 @@ void Juego_Actualizar(Juego *j, float dt)
     float abreCierra, mordida, progreso;
 
     j->tiempo = j->tiempo + dt;
+    Fantasmas_Actualizar(j, dt);
+    if (j->estado == JUEGO_PERDIDO)
+        return;
 
     for (i = 0; i < j->numBolitas; i++) {
         b = &j->bolitas[i];
@@ -526,7 +535,37 @@ void Juego_Dibujar(Juego *j)
      * fácil de seguir.
      */
 
-    /* --- 4) Bolitas --- */
+    /* --- 4) Fantasmas --- */
+    Shader_SetFloat(j->shaderEscena, "uFantasma", 1.0f);
+    for (i = 0; i < NUM_FANTASMAS; i++) {
+        Fantasma *g = &j->fantasmas[i];
+        Vec3 color = v3(1.0f, 0.05f, 0.05f);
+        if (i == NARANJA)
+            color = v3(1.0f, 0.39f, 0.025f);
+
+        Mat4 base = m4_multiplicar(m4_trasladar(v3(g->x, 0, g->z)), m4_rotarY(g->angulo));
+        pos = v3(0, 0.40f, 0);                     /* Posición del cuerpo respecto del fantasma. */
+        escala = m4_escalar(v3(0.27f, 0.24f, 0.22f));
+        modelo = m4_multiplicar(base, m4_multiplicar(m4_trasladar(pos), escala));
+        dibujarObjeto(j, &j->esfera, modelo, color, 1.55f, 0.0f);
+
+        for (int lado = -1; lado <= 1; lado += 2) {
+            float xOjo = lado * 0.085f;
+            pos = v3(xOjo, 0.46f, 0.19f);          /* Blanco del ojo. */
+            escala = m4_escalar(v3(0.065f, 0.080f, 0.045f));
+            modelo = m4_multiplicar(base, m4_multiplicar(m4_trasladar(pos), escala));
+            dibujarObjeto(j, &j->esfera, modelo, v3(1, 1, 1), 0.7f, 0.0f);
+
+            pos = v3(xOjo, 0.46f, 0.23f);          /* Pupila centrada hacia el frente. */
+            escala = m4_escalar(v3(0.031f, 0.042f, 0.018f));
+            modelo = m4_multiplicar(base, m4_multiplicar(m4_trasladar(pos), escala));
+            dibujarObjeto(j, &j->esfera, modelo, v3(0.04f, 0.10f, 0.30f), 0.1f, 0.0f);
+        }
+    }
+
+    Shader_SetFloat(j->shaderEscena, "uFantasma", 0.0f);
+
+    /* --- 5) Bolitas --- */
     /* "puntoBoca" es a donde vuela la bolita cuando te la comes. En primera
      * persona está justo enfrente de la cámara; en tercera persona, en la
      * boca de la esfera de PacMan. */
@@ -573,7 +612,7 @@ void Juego_Dibujar(Juego *j)
         dibujarObjeto(j, &j->esfera, modelo, v3(1.0f, 0.80f, 0.70f), brillo, 0.0f);
     }
 
-    /* --- 5) PacMan (solo en tercera persona; en primera estamos dentro) --- */
+    /* --- 6) PacMan (solo en tercera persona; en primera estamos dentro) --- */
     if (j->camara.modo == CAM_TERCERA_PERSONA) {
         r = j->jugador.radio;
         /* Orden: escalar -> girar hacia donde mira -> llevar a su lugar.
@@ -587,7 +626,39 @@ void Juego_Dibujar(Juego *j)
         dibujarObjeto(j, &j->esfera, modelo, v3(1.0f, 0.85f, 0.0f), 0.1f, boca);
     }
 
-    /* --- 6) Mandíbulas en primera persona (dibujo 2D encima de todo) ---
+    /* --- 7) Haz de luz sobre cada fantasma ---
+     * El piso, las paredes y los personajes ya dejaron sus distancias en el
+     * búfer de profundidad. Usamos esos datos para dibujar el mismo haz dos
+     * veces: primero su parte visible y después su parte alta si quedó tapada.
+     * El shader calcula el brillo de cada píxel en shaders_fuente.c. */
+    glDepthMask(GL_FALSE);                         /* Consulta las distancias sin escribir encima de ellas. */
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);             /* Suma al fondo el color del haz según su transparencia. */
+    for (int i = 0; i < NUM_FANTASMAS; i++) {
+        Fantasma *g = &j->fantasmas[i];
+        Vec3 colorHaz = v3(1.0f, 0.045f, 0.08f);
+        if (i == NARANJA)
+            colorHaz = v3(1.0f, 0.45f, 0.035f);
+
+        /* El haz es un cubo muy delgado. Lo giramos hacia la cámara para
+         * que conserve su ancho aparente al rodearlo. Sigue al fantasma en X y Z. */
+        float giro = atan2f(j->camara.posicion.x - g->x, j->camara.posicion.z - g->z);
+        Mat4 base = m4_trasladar(v3(g->x, 3.125f, g->z));
+        escala = m4_escalar(v3(0.56f, 5.0f, 0.008f));  /* Alto 5: desde y=0.625 hasta y=5.625. */
+        modelo = m4_multiplicar(base, m4_multiplicar(m4_rotarY(giro), escala));
+
+        Shader_SetFloat(j->shaderEscena, "uHaz", 1.0f);  /* Primera pasada: luz delante de la geometría. */
+        dibujarObjeto(j, &j->cubo, modelo, colorHaz, 0, 0);
+        glDepthFunc(GL_GREATER);                    /* Segunda pasada: selecciona los píxeles tapados. */
+        Shader_SetFloat(j->shaderEscena, "uHaz", 2.0f);
+        dibujarObjeto(j, &j->cubo, modelo, colorHaz, 0, 0);
+        glDepthFunc(GL_LESS);
+    }
+    /* Restauramos el dibujo normal para las mandíbulas y el siguiente cuadro. */
+    Shader_SetFloat(j->shaderEscena, "uHaz", 0.0f);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_TRUE);
+
+    /* --- 8) Mandíbulas en primera persona (dibujo 2D encima de todo) ---
      * Apagamos la prueba de profundidad para que nada las tape, y el
      * blending (activado en main.c) las hace un poco transparentes. */
     if (j->camara.modo == CAM_PRIMERA_PERSONA) {

@@ -26,6 +26,7 @@ find_package(OpenGL REQUIRED)
 add_executable(pacman3d
     src/main.c
     src/juego.c
+    src/fantasma.c
     src/camara.c
     src/shader.c
     src/malla.c

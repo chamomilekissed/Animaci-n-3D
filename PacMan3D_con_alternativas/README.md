@@ -1,6 +1,6 @@
 # PacMan 3D en primera persona (C + OpenGL 3.3)
 
-Un PacMan sin fantasmas: recorres un laberinto 3D y te comes todas las bolitas.
+Recorre el laberinto, come todas las bolitas y evita a los dos fantasmas. El rojo te persigue y el naranja patrulla las esquinas.
 La cámara va en **primera persona**: ves cómo las bolitas vuelan hacia tu boca y
 cómo las mandíbulas amarillas se cierran en cada mordida. Con la tecla **C**
 cambias a **tercera persona** para ver a PacMan por fuera, con su boca animada.
@@ -13,10 +13,10 @@ Está basado en el juego **Breakout** del último capítulo de LearnOpenGL
 
 | Tecla | Acción |
 |---|---|
-| Mouse / ← → | Girar |
-| W A S D / ↑ ↓ | Caminar |
+| ↑ / ↓ | Seguir de frente / dar media vuelta |
+| ← / → | Pedir un giro a la izquierda / derecha desde el rumbo de PacMan |
 | C | Cambiar entre 1ª y 3ª persona |
-| Enter | Jugar otra vez (después de ganar) |
+| Enter | Jugar otra vez (después de ganar o perder) |
 | Esc | Salir |
 
 El marcador aparece en el título de la ventana. Bolita chica = 10 puntos,
@@ -26,11 +26,12 @@ bolita grande = 50.
 
 | Archivo | Qué hace |
 |---|---|
-| `src/main.c` | Ventana, teclado, mouse y ciclo del juego |
+| `src/main.c` | Ventana, teclado y ciclo del juego |
 | `src/juego.c/.h` | Mapa, movimiento, colisiones, comer bolitas y dibujo |
+| `src/fantasma.c/.h` | Búsqueda de caminos, persecución, patrulla y contacto con el jugador |
 | `src/camara.c/.h` | Cámara en primera y tercera persona (yaw/pitch) |
 | `src/shader.c/.h` | Compilar shaders y mandarles datos |
-| `src/shaders_fuente.c/.h` | Código GLSL (iluminación Phong y mandíbulas) |
+| `src/shaders_fuente.c/.h` | Código GLSL (iluminación Phong, haces de luz y mandíbulas) |
 | `src/malla.c/.h` | Cubo, esfera y cuadrado en la tarjeta de video |
 | `src/matematicas.c/.h` | Vectores y matrices 4x4 |
 
@@ -53,15 +54,33 @@ También se puede usar CMake: `cmake -S . -B build && cmake --build build`.
    `#` = pared (cubo azul), `.` = bolita, `o` = bolita grande, `P` = inicio.
 2. **Primera persona.** La cámara se pone donde está PacMan, a la altura de
    los ojos, y mira según los ángulos yaw y pitch.
-3. **Colisiones.** PacMan es un círculo y cada pared es una caja. Se usa la
-   prueba círculo contra caja de Breakout, moviendo primero en X y luego en Z
-   para resbalar por las paredes.
+3. **Movimiento.** En el centro de cada casilla se comprueba el giro pendiente. Si hay paso, PacMan avanza al siguiente centro. La cámara acompaña el giro y el movimiento se mantiene alineado con el pasillo.
 4. **Comer.** Cuando PacMan llega a una bolita, ésta vuela hacia la boca y se
    encoge mientras las mandíbulas se cierran; al terminar suma puntos.
 5. **Mandíbulas.** En primera persona se dibuja encima de la escena un cuadrado
    de pantalla completa; el shader pinta dos curvas amarillas que se cierran.
 6. **PacMan en tercera persona.** Es una esfera; el shader recorta una cuña
    para formar la boca y pinta de rojo oscuro el interior.
+
+### Cómo elige su camino cada fantasma
+
+En `src/fantasma.c`, `Fantasmas_Iniciar` coloca al rojo en (5, 7) y al naranja en (13, 13). Las coordenadas están en orden **(fila, columna)** y empiezan en cero. Durante los primeros tres segundos puedes moverte antes de que se active la persecución.
+
+1. **Elegir la meta.** El rojo toma la casilla actual del jugador. El naranja visita (13, 1), (1, 1), (1, 13) y (13, 13) en ese orden y luego repite. Cambia de esquina cuando llega al centro de la anterior.
+2. **Elegir el próximo paso.** Ambos llaman a `Fantasma_ElegirPaso`. La búsqueda en anchura (BFS) guarda las casillas en una cola y examina cuatro vecinos por casilla. Descarta los muros, los límites del mapa y los vecinos ya descubiertos. Como cada paso cuesta una casilla, la primera ruta que alcanza la meta es de longitud mínima. En un empate cuenta el orden de exploración: arriba, abajo, izquierda y derecha.
+3. **Ejemplo.** El rojo parte de (5, 7) y el jugador está en (7, 7). La búsqueda descubre (6, 7) y desde ahí llega a (7, 7). La respuesta es **(6, 7)**. El fantasma avanza hacia ese centro y allí vuelve a consultar el objetivo.
+4. **Mover y detectar contacto.** El rojo recorre 2 casillas por segundo y el naranja 1.7. La distancia de cada cuadro depende de `dt`. La cara y los ojos giran hacia el vecino elegido. Si la distancia entre los centros del fantasma y del jugador cae dentro del radio de contacto, la partida termina y Enter permite reiniciar.
+
+### Cómo se ve el haz detrás de una pared
+
+`Juego_Dibujar`, en `src/juego.c`, coloca una lámina vertical sobre cada fantasma y la gira hacia la cámara. Su color identifica al fantasma y su posición horizontal indica dónde está en ese instante. El efecto se dibuja después de las paredes para aprovechar las distancias que OpenGL ya guardó.
+
+| Pasada | Qué aparece en pantalla |
+|---|---|
+| 1 · Tramo visible | OpenGL dibuja las partes del haz que se ven directamente. El shader crea un centro brillante, bordes suaves y una punta que se desvanece. |
+| 2 · Tramo oculto | OpenGL selecciona los fragmentos tapados por la escena. El shader descarta los que quedan por debajo de la altura 1.05 y dibuja el resto con menor intensidad. Así se puede ubicar al fantasma al otro lado del muro. |
+
+Para ajustar **ancho, altura o posición**, busca `Haz de luz` en `juego.c`. Para ajustar **el núcleo, los bordes o la intensidad detrás de paredes**, busca `uHaz` en `src/shaders_fuente.c`. El color se suma al fondo según la transparencia de cada píxel. La iluminación de las paredes se calcula aparte.
 
 ## Qué otras funciones/técnicas se pudieron usar y por qué elegimos estas
 
@@ -80,7 +99,7 @@ con `ALTERNATIVA`.
 | Esfera generada a mano | Icoesfera, modelo `.obj` con Assimp, `glutSolidSphere` | Es la más fácil de entender. `glutSolidSphere`/`gluSphere` no existen en el perfil core 3.3. |
 | Rotación solo en el eje Y | Rotación en cualquier eje (Rodrigues) o cuaterniones | PacMan solo gira sobre el piso. |
 | Un dibujo por pared | **Instancing** (`glDrawArraysInstanced`) | Con ~100 paredes sobra rendimiento; instancing sería la mejora para mapas grandes. |
-| Movimiento libre + colisión por eje | Empujar según la penetración (como la pelota de Breakout) o moverse de casilla en casilla (PacMan original) | Por eje es corto y no "tiembla" en esquinas; la cuadrícula se siente rígida en primera persona con mouse. |
+| Movimiento por casillas | Movimiento libre con colisión por eje | Cada giro ocurre en el centro del pasillo y sigue la dirección solicitada con las flechas. |
 | Comer por distancia | Comer al entrar a la casilla | Por casilla la bolita desaparecería antes de llegar a ella. |
 | Ángulos de Euler (yaw/pitch) | Cuaterniones | La cámara nunca rueda de lado, y así lo explica el libro. |
 | Cámara de 3ª persona detrás de PacMan | Cámara desde arriba (como el original) | Se siente más 3D y deja ver la boca de PacMan. |
@@ -89,7 +108,6 @@ con `ALTERNATIVA`.
 | Niebla en el shader | `glFog` | `glFog` es de OpenGL antiguo y no existe en el perfil core. |
 
 ## Ideas para ampliar el proyecto
-- Fantasmas que persiguen a PacMan con búsqueda en anchura (BFS) sobre el mapa.
 - Texturas en paredes y piso con `stb_image` (capítulo Textures).
 - Sonido "waka waka" con irrKlang (como Breakout en "Audio").
 - Partículas al comer una bolita grande (capítulo "Particles" de Breakout).
