@@ -14,7 +14,7 @@ void Camara_Iniciar(Camara *c, float yaw)
     c->yaw          = yaw;
     c->pitch        = 0.0f;
     c->sensibilidad = 0.1f;               /* mismo valor que usa el libro */
-    c->modo         = CAM_PRIMERA_PERSONA;
+    c->modo         = CAM_TERCERA_PERSONA;  /* Al abrir el juego vemos a PacMan desde atrás. C alterna la vista. */
     Camara_ActualizarVectores(c);
 }
 

@@ -8,7 +8,7 @@
  *   3. Repite el "ciclo del juego": entrada -> actualizar -> dibujar.
  *
  * Controles:
- *   Flechas: seguir de frente, dar media vuelta o pedir un giro.
+ *   WASD o flechas: seguir de frente, dar media vuelta o pedir un giro.
  *   C : cambiar 1a / 3a persona             Enter : reiniciar al ganar o perder
  *   Esc : salir
  * ---------------------------------------------------------------------------
@@ -61,23 +61,23 @@ void callbackTeclado(GLFWwindow *ventana, int tecla, int scancode, int accion, i
                 dc = 0;
             }
 
-            if (tecla == GLFW_KEY_UP) {
-                /* Seguir de frente. */
+            if (tecla == GLFW_KEY_UP || tecla == GLFW_KEY_W) {
+                /* W o flecha arriba: seguir de frente. */
                 juego.jugador.dfSolicitada = df;
                 juego.jugador.dcSolicitada = dc;
             } 
-            else if (tecla == GLFW_KEY_DOWN) {
-                /* Dar media vuelta. */
+            else if (tecla == GLFW_KEY_DOWN || tecla == GLFW_KEY_S) {
+                /* S o flecha abajo: dar media vuelta. */
                 juego.jugador.dfSolicitada = -df;
                 juego.jugador.dcSolicitada = -dc;
             } 
-            else if (tecla == GLFW_KEY_RIGHT) {
-                /* Girar a la derecha de PacMan. */
+            else if (tecla == GLFW_KEY_RIGHT || tecla == GLFW_KEY_D) {
+                /* D o flecha derecha: girar a la derecha de PacMan. */
                 juego.jugador.dfSolicitada = dc;
                 juego.jugador.dcSolicitada = -df;
             } 
-            else if (tecla == GLFW_KEY_LEFT) {
-                /* Girar a la izquierda de PacMan. */
+            else if (tecla == GLFW_KEY_LEFT || tecla == GLFW_KEY_A) {
+                /* A o flecha izquierda: girar a la izquierda de PacMan. */
                 juego.jugador.dfSolicitada = -dc;
                 juego.jugador.dcSolicitada = df;
             }  
